@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { ChatMessage } from "@/components/chat-message";
 import { ChatInput } from "@/components/chat-input";
 import { MemoryBadge } from "@/components/memory-badge";
@@ -26,10 +26,21 @@ export default function Home() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isGeneratingTitle, setIsGeneratingTitle] = useState(false);
   const [sidebarRefreshTrigger, setSidebarRefreshTrigger] = useState(0);
+
+  const messagesEndRef = useRef<HTMLDivElement>(null);
   
   const memoryStorage = MemoryStorageService.getInstance();
   const summarizationService = MemorySummarizationService.getInstance();
   const titleGenerationService = TitleGenerationService.getInstance();
+
+  // Auto-scroll to bottom on new messages or streaming updates
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages, isLoading]);
 
   // Initialize conversation and load context
   useEffect(() => {
@@ -37,14 +48,10 @@ export default function Home() {
       let conversation = memoryStorage.getCurrentConversation();
       
       if (!conversation) {
-        // Load user context from localStorage
         const savedContext = localStorage.getItem('chat_context') || '';
         conversation = memoryStorage.createConversation(savedContext);
       } else {
-        // Always use the latest context from localStorage
         const latestContext = localStorage.getItem('chat_context') || '';
-        
-        // Update conversation context if it's different
         if (latestContext !== conversation.context) {
           conversation.context = latestContext;
           memoryStorage.updateConversation(conversation);
@@ -53,7 +60,6 @@ export default function Home() {
       
       setCurrentConversation(conversation);
       
-      // Convert memory messages to display messages
       const displayMessages: ChatMessageType[] = conversation.messages.map((msg: MemoryChatMessage) => ({
         id: msg.id,
         content: msg.content,
@@ -65,47 +71,39 @@ export default function Home() {
     };
 
     initializeConversation();
-  }, [memoryStorage]);
+  }, []);
 
   // Listen for context changes
   useEffect(() => {
     const handleContextChange = () => {
       const latestContext = localStorage.getItem('chat_context') || '';
-      
-      // Update current conversation context if it exists
       if (currentConversation) {
         currentConversation.context = latestContext;
         memoryStorage.updateConversation(currentConversation);
       }
     };
 
-    // Listen for storage changes
     window.addEventListener('storage', handleContextChange);
-    
-    // Also listen for custom context update events
     window.addEventListener('contextUpdated', handleContextChange);
     
     return () => {
       window.removeEventListener('storage', handleContextChange);
       window.removeEventListener('contextUpdated', handleContextChange);
     };
-  }, [currentConversation, memoryStorage]);
+  }, [currentConversation]);
 
   // Handle summarization when needed
   const handleSummarization = async () => {
     if (!currentConversation || isSummarizing) return;
 
     setIsSummarizing(true);
-    
     try {
       const { oldMessages, recentMessages } = memoryStorage.getMessagesForSummarization();
-      
       if (oldMessages.length === 0) {
         setIsSummarizing(false);
         return;
       }
 
-      // Get API key and provider
       const selectedProvider = localStorage.getItem('selected_provider') || 'gemini';
       const apiKey = selectedProvider === 'gemini' 
         ? localStorage.getItem('gemini_api_key')
@@ -116,7 +114,6 @@ export default function Home() {
         return;
       }
 
-      // Summarize old messages
       const result = await summarizationService.summarizeConversation(
         oldMessages,
         currentConversation.context,
@@ -124,11 +121,10 @@ export default function Home() {
         selectedProvider
       );
 
-      // Update conversation with summary
       const updatedConversation = {
         ...currentConversation,
         summary: result.summary,
-        messages: [...recentMessages], // Keep only recent messages
+        messages: [...recentMessages],
         totalWords: result.totalWords + recentMessages.reduce((sum, msg) => sum + msg.content.split(/\s+/).length, 0),
         lastSummarizedAt: new Date(),
         isSummarizing: false
@@ -137,7 +133,6 @@ export default function Home() {
       memoryStorage.updateConversation(updatedConversation);
       setCurrentConversation(updatedConversation);
 
-      // Update display messages
       const displayMessages: ChatMessageType[] = recentMessages.map((msg: MemoryChatMessage) => ({
         id: msg.id,
         content: msg.content,
@@ -146,7 +141,6 @@ export default function Home() {
       }));
       
       setMessages(displayMessages);
-      
     } catch (error) {
       console.error('Summarization failed:', error);
     } finally {
@@ -159,34 +153,19 @@ export default function Home() {
     if (!currentConversation || currentConversation.title !== 'New Chat') return;
 
     setIsGeneratingTitle(true);
-    
     try {
       const selectedProvider = localStorage.getItem('selected_provider') || 'gemini';
       const apiKey = selectedProvider === 'gemini' 
         ? localStorage.getItem('gemini_api_key')
         : localStorage.getItem('openai_api_key');
 
-      if (!apiKey) {
-        return;
-      }
+      if (!apiKey) return;
 
-      const title = await titleGenerationService.generateTitle(
-        firstMessage,
-        apiKey,
-        selectedProvider
-      );
+      const title = await titleGenerationService.generateTitle(firstMessage, apiKey, selectedProvider);
       memoryStorage.updateConversationTitle(currentConversation.id, title);
       
-      // Update current conversation
-      const updatedConversation = {
-        ...currentConversation,
-        title: title
-      };
-      setCurrentConversation(updatedConversation);
-      
-      // Force sidebar to refresh
+      setCurrentConversation(prev => prev ? { ...prev, title } : null);
       setSidebarRefreshTrigger(prev => prev + 1);
-      
     } catch (error) {
       console.error('Title generation failed:', error);
     } finally {
@@ -202,23 +181,18 @@ export default function Home() {
     setCurrentConversation(newConversation);
     setMessages([]);
     setIsSidebarOpen(false);
-    
-    // Refresh sidebar to show new chat
     setSidebarRefreshTrigger(prev => prev + 1);
   };
 
   // Handle conversation selection
   const handleConversationSelect = (conversation: ConversationMemory) => {
     setCurrentConversation(conversation);
-    
-    // Convert memory messages to display messages
     const displayMessages: ChatMessageType[] = conversation.messages.map(msg => ({
       id: msg.id,
       content: msg.content,
       isUser: msg.isUser,
       timestamp: new Date(msg.timestamp)
     }));
-    
     setMessages(displayMessages);
     setIsSidebarOpen(false);
   };
@@ -226,7 +200,6 @@ export default function Home() {
   // Handle conversation delete
   const handleConversationDelete = (conversationId: string) => {
     if (currentConversation?.id === conversationId) {
-      // If deleting current conversation, start a new one
       handleNewChat();
     }
   };
@@ -236,8 +209,6 @@ export default function Home() {
     if (currentConversation?.id === conversationId) {
       setCurrentConversation(prev => prev ? { ...prev, title: newTitle } : null);
     }
-    
-    // Refresh sidebar to show updated title
     setSidebarRefreshTrigger(prev => prev + 1);
   };
 
@@ -251,7 +222,6 @@ export default function Home() {
       timestamp: new Date()
     };
     
-    // Add user message to memory and display
     const memoryUserMessage: MemoryChatMessage = {
       id: userMessage.id,
       content: userMessage.content,
@@ -259,20 +229,17 @@ export default function Home() {
       timestamp: userMessage.timestamp
     };
     
-    // Check if this is the first message before adding it
     const isFirstMessage = currentConversation.messages.length === 0;
     
     memoryStorage.addMessage(memoryUserMessage);
     setMessages(prev => [...prev, userMessage]);
     setIsLoading(true);
 
-    // Generate title if this is the first message
     if (isFirstMessage) {
       generateTitle(message);
     }
     
     try {
-      // Get selected provider and API key from localStorage
       const selectedProvider = localStorage.getItem('selected_provider') || 'gemini';
       const apiKey = selectedProvider === 'gemini' 
         ? localStorage.getItem('gemini_api_key')
@@ -289,12 +256,10 @@ export default function Home() {
         return;
       }
 
-      // Check if summarization is needed
       if (memoryStorage.needsSummarization()) {
         await handleSummarization();
       }
 
-      // Create AI message placeholder for streaming
       const aiMessageId = (Date.now() + 1).toString();
       const aiMessage: ChatMessageType = {
         id: aiMessageId,
@@ -305,79 +270,58 @@ export default function Home() {
       
       setMessages(prev => [...prev, aiMessage]);
 
-      // Prepare context for API call (include conversation history and summary)
       const conversation = memoryStorage.getCurrentConversation();
-      
-      // Get the latest context from localStorage (user might have updated it)
       const latestContext = localStorage.getItem('chat_context') || '';
       let fullContext = latestContext || conversation?.context || '';
       
-      // Add conversation summary if available
       if (conversation?.summary) {
         fullContext += `\n\nPrevious conversation summary: ${conversation.summary}`;
       }
       
-      // Add recent conversation history
       if (conversation?.messages && conversation.messages.length > 0) {
         const conversationHistory = conversation.messages
           .map((msg: MemoryChatMessage) => `${msg.isUser ? 'User' : 'Assistant'}: ${msg.content}`)
           .join('\n\n');
-        
         fullContext += `\n\nRecent conversation history:\n${conversationHistory}`;
       }
 
-      // Send message to API
       const response = await fetch('/api/chat', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          message: message,
+          message,
           context: fullContext,
-          apiKey: apiKey,
-          selectedProvider: selectedProvider
+          apiKey,
+          selectedProvider
         }),
       });
 
       if (!response.ok) {
         const errorData = await response.json();
-        setMessages(prev => prev.map((msg: ChatMessageType) => 
-          msg.id === aiMessageId 
-            ? { ...msg, content: `Error: ${errorData.error}` }
-            : msg
+        setMessages(prev => prev.map(msg => 
+          msg.id === aiMessageId ? { ...msg, content: `Error: ${errorData.error}` } : msg
         ));
         return;
       }
 
-      // Handle JSON response
       const data = await response.json();
       
       if (data.error) {
-        setMessages(prev => prev.map((msg: ChatMessageType) => 
-          msg.id === aiMessageId 
-            ? { ...msg, content: `Error: ${data.error}` }
-            : msg
+        setMessages(prev => prev.map(msg => 
+          msg.id === aiMessageId ? { ...msg, content: `Error: ${data.error}` } : msg
         ));
       } else {
-        // Simulate streaming by showing words one by one
         const words = data.message.split(' ');
         let currentContent = '';
         
         for (let i = 0; i < words.length; i++) {
           currentContent += words[i] + (i < words.length - 1 ? ' ' : '');
-          
-          setMessages(prev => prev.map((msg: ChatMessageType) => 
-            msg.id === aiMessageId 
-              ? { ...msg, content: currentContent }
-              : msg
+          setMessages(prev => prev.map(msg => 
+            msg.id === aiMessageId ? { ...msg, content: currentContent } : msg
           ));
-          
-          // Add a small delay between words to simulate streaming
-          await new Promise(resolve => setTimeout(resolve, 50));
+          await new Promise(resolve => setTimeout(resolve, 35));
         }
 
-        // Add AI message to memory
         const memoryAiMessage: MemoryChatMessage = {
           id: aiMessageId,
           content: data.message,
@@ -388,14 +332,12 @@ export default function Home() {
         memoryStorage.addMessage(memoryAiMessage);
       }
     } catch {
-      // Add error message
       const errorMessage: ChatMessageType = {
         id: (Date.now() + 1).toString(),
         content: 'Failed to send message. Please try again.',
         isUser: false,
         timestamp: new Date()
       };
-      
       setMessages(prev => [...prev, errorMessage]);
     } finally {
       setIsLoading(false);
@@ -403,8 +345,8 @@ export default function Home() {
   };
 
   return (
-    <div className="h-screen flex flex-col bg-background w-full">
-      {/* Header - Full Width */}
+    <div className="h-screen flex flex-col bg-background w-full overflow-hidden">
+      {/* Header */}
       <ChatHeader
         isSidebarOpen={isSidebarOpen}
         onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
@@ -413,7 +355,7 @@ export default function Home() {
       />
 
       {/* Main Content Area */}
-      <div className="flex-1 flex relative">
+      <div className="flex-1 flex relative overflow-hidden">
         {/* Sidebar */}
         <ChatSidebar
           isOpen={isSidebarOpen}
@@ -427,7 +369,7 @@ export default function Home() {
         />
 
         {/* Chat Content */}
-        <div className="flex-1 flex flex-col">
+        <div className="flex-1 flex flex-col h-full overflow-hidden">
           {/* Memory Badge */}
           <MemoryBadge 
             isSummarizing={isSummarizing}
@@ -436,19 +378,27 @@ export default function Home() {
           />
 
           {/* Chat Messages Area */}
-          <div className="flex-1 p-6 space-y-4 overflow-y-auto">
-            <div className="max-w-4xl mx-auto space-y-4">
-              {messages.map((msg) => (
-                <ChatMessage
-                  key={msg.id}
-                  content={msg.content}
-                  role={msg.isUser ? 'user' : 'assistant'}
-                />
-              ))}
+          <div className="flex-1 p-4 md:p-6 space-y-4 overflow-y-auto">
+            <div className="max-w-4xl mx-auto space-y-4 w-full">
+              {messages.length === 0 ? (
+                <div className="h-[50vh] flex flex-col items-center justify-center text-center text-muted-foreground">
+                  <h2 className="text-2xl font-bold mb-2">How can I help you today?</h2>
+                  <p className="text-sm">Start typing below to chat with your custom memory AI.</p>
+                </div>
+              ) : (
+                messages.map((msg) => (
+                  <ChatMessage
+                    key={msg.id}
+                    content={msg.content}
+                    role={msg.isUser ? 'user' : 'assistant'}
+                  />
+                ))
+              )}
+              <div ref={messagesEndRef} />
             </div>
           </div>
 
-          {/* Message Input Area - Fixed to bottom */}
+          {/* Message Input Area */}
           <ChatInput 
             onSendMessage={handleSendMessage}
             isLoading={isLoading}

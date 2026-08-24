@@ -128,7 +128,7 @@ export function ChatSidebar({
       />
       
       {/* Sidebar */}
-      <div className="absolute left-0 top-0 h-full w-80 bg-background border-r flex flex-col lg:relative lg:translate-x-0">
+      <div className="absolute left-0 top-0 h-full w-80 bg-card/90 backdrop-blur-md border-r border-border flex flex-col lg:relative lg:translate-x-0">
         {/* Header */}
         <div className="p-4 border-b">
           <div className="flex items-center justify-between mb-4">

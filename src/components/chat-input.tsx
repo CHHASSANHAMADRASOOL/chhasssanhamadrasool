@@ -52,10 +52,10 @@ export function ChatInput({ onSendMessage, isLoading = false }: ChatInputProps) 
   };
 
   return (
-    <div className="border-t border-border p-4 bg-background">
+    <div className="border-t border-border p-4 bg-background/60 backdrop-blur-md">
       <div className="max-w-4xl mx-auto">
         {/* Main Input Container */}
-        <div className="border border-border rounded-2xl overflow-hidden">
+        <div className="border border-border rounded-2xl overflow-hidden bg-card/80 backdrop-blur-sm shadow-lg shadow-black/20">
           {/* Message Input Area */}
           <div className="p-4">
             <Input

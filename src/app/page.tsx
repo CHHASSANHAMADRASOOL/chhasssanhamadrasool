@@ -345,7 +345,7 @@ export default function Home() {
   };
 
   return (
-    <div className="h-screen flex flex-col bg-background w-full overflow-hidden">
+    <div className="app-bg h-screen flex flex-col w-full overflow-hidden">
       {/* Header */}
       <ChatHeader
         isSidebarOpen={isSidebarOpen}

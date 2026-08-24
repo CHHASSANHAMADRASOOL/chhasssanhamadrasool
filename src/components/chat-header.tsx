@@ -22,7 +22,7 @@ export function ChatHeader({
   isGeneratingTitle
 }: ChatHeaderProps) {
   return (
-    <div className="w-full border-b border-border p-4 shrink-0">
+    <div className="w-full border-b border-border p-4 shrink-0 bg-background/60 backdrop-blur-md">
       <div className="w-full">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-4">

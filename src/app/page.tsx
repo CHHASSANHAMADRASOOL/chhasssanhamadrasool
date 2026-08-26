@@ -281,6 +281,8 @@ export default function Home() {
           msg.id === aiMessageId ? { ...msg, content: `Error: ${data.error}` } : msg
         ));
       } else {
+        // Answer is ready — stop the loading spinner before streaming it in
+        setIsLoading(false);
         const words = data.message.split(' ');
         let currentContent = '';
         

@@ -10,6 +10,24 @@ interface ChatMessageProps {
 export function ChatMessage({ content, role }: ChatMessageProps) {
   const isUser = role === 'user';
 
+  // Typing indicator while the assistant response is being generated
+  if (!content && !isUser) {
+    return (
+      <div className="flex w-full justify-start">
+        <div className="flex gap-3 max-w-[85%] flex-row">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold bg-gradient-to-br from-emerald-400 to-sky-500 text-white">
+            AI
+          </div>
+          <div className="flex items-center gap-1 rounded-2xl rounded-tl-sm border border-border bg-card/70 backdrop-blur-sm px-4 py-3.5">
+            <span className="h-2 w-2 animate-bounce rounded-full bg-muted-foreground/70 [animation-delay:-0.3s]"></span>
+            <span className="h-2 w-2 animate-bounce rounded-full bg-muted-foreground/70 [animation-delay:-0.15s]"></span>
+            <span className="h-2 w-2 animate-bounce rounded-full bg-muted-foreground/70"></span>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={`flex w-full ${isUser ? 'justify-end' : 'justify-start'}`}>
       <div

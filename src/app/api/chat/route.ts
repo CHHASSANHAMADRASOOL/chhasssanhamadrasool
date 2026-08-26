@@ -14,11 +14,12 @@ export async function POST(request: NextRequest) {
       );
     }
     
-    if (!apiKey) {
+    // Fall back to a server-side key when no client key is provided
+    const effectiveKey = apiKey || process.env.GEMINI_API_KEY || '';
+    if (!effectiveKey) {
       return NextResponse.json(
-        { error: 'API key not provided. Please add it using the settings dialog' },
+        { error: 'API key not configured. Add one in Settings, or set GEMINI_API_KEY on the server.' },
         { status: 400 }
-        
       );
     }
 
@@ -26,9 +27,9 @@ export async function POST(request: NextRequest) {
     try {
       if (selectedProvider === 'gemini') {
         // Use Google Generative AI for Gemini with streaming
-        const genAI = new GoogleGenerativeAI(apiKey);
+        const genAI = new GoogleGenerativeAI(effectiveKey);
         const model = genAI.getGenerativeModel({ 
-          model: 'gemini-3.1-flash-lite',
+          model: 'gemini-2.5-flash',
           generationConfig: {
             temperature: 0.7,
             maxOutputTokens: 1000,

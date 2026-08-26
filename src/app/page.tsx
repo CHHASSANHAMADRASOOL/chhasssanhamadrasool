@@ -104,21 +104,11 @@ export default function Home() {
         return;
       }
 
-      const selectedProvider = localStorage.getItem('selected_provider') || 'gemini';
-      const apiKey = selectedProvider === 'gemini' 
-        ? localStorage.getItem('gemini_api_key')
-        : localStorage.getItem('openai_api_key');
-
-      if (!apiKey) {
-        setIsSummarizing(false);
-        return;
-      }
-
       const result = await summarizationService.summarizeConversation(
         oldMessages,
         currentConversation.context,
-        apiKey,
-        selectedProvider
+        '',
+        'gemini'
       );
 
       const updatedConversation = {
@@ -154,14 +144,7 @@ export default function Home() {
 
     setIsGeneratingTitle(true);
     try {
-      const selectedProvider = localStorage.getItem('selected_provider') || 'gemini';
-      const apiKey = selectedProvider === 'gemini' 
-        ? localStorage.getItem('gemini_api_key')
-        : localStorage.getItem('openai_api_key');
-
-      if (!apiKey) return;
-
-      const title = await titleGenerationService.generateTitle(firstMessage, apiKey, selectedProvider);
+      const title = await titleGenerationService.generateTitle(firstMessage, '', 'gemini');
       memoryStorage.updateConversationTitle(currentConversation.id, title);
       
       setCurrentConversation(prev => prev ? { ...prev, title } : null);
@@ -240,21 +223,8 @@ export default function Home() {
     }
     
     try {
-      const selectedProvider = localStorage.getItem('selected_provider') || 'gemini';
-      const apiKey = selectedProvider === 'gemini' 
-        ? localStorage.getItem('gemini_api_key')
-        : localStorage.getItem('openai_api_key');
-
-      if (!apiKey) {
-        const errorMessage: ChatMessageType = {
-          id: (Date.now() + 1).toString(),
-          content: `Please add your ${selectedProvider} API key in the settings dialog.`,
-          isUser: false,
-          timestamp: new Date()
-        };
-        setMessages(prev => [...prev, errorMessage]);
-        return;
-      }
+      // The server uses the GEMINI_API_KEY env var; no client key needed.
+      const selectedProvider = 'gemini';
 
       if (memoryStorage.needsSummarization()) {
         await handleSummarization();
@@ -291,7 +261,7 @@ export default function Home() {
         body: JSON.stringify({
           message,
           context: fullContext,
-          apiKey,
+          apiKey: '',
           selectedProvider
         }),
       });
@@ -311,6 +281,8 @@ export default function Home() {
           msg.id === aiMessageId ? { ...msg, content: `Error: ${data.error}` } : msg
         ));
       } else {
+        // Answer is ready — stop the loading spinner before streaming it in
+        setIsLoading(false);
         const words = data.message.split(' ');
         let currentContent = '';
         
@@ -345,7 +317,7 @@ export default function Home() {
   };
 
   return (
-    <div className="h-screen flex flex-col bg-background w-full overflow-hidden">
+    <div className="app-bg h-screen flex flex-col w-full overflow-hidden">
       {/* Header */}
       <ChatHeader
         isSidebarOpen={isSidebarOpen}

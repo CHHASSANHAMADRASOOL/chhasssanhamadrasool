@@ -245,16 +245,8 @@ export default function Home() {
         ? localStorage.getItem('gemini_api_key')
         : localStorage.getItem('openai_api_key');
 
-      if (!apiKey) {
-        const errorMessage: ChatMessageType = {
-          id: (Date.now() + 1).toString(),
-          content: `Please add your ${selectedProvider} API key in the settings dialog.`,
-          isUser: false,
-          timestamp: new Date()
-        };
-        setMessages(prev => [...prev, errorMessage]);
-        return;
-      }
+      // No client key is fine — the server falls back to GEMINI_API_KEY env var.
+      const requestKey = apiKey || '';
 
       if (memoryStorage.needsSummarization()) {
         await handleSummarization();
@@ -291,7 +283,7 @@ export default function Home() {
         body: JSON.stringify({
           message,
           context: fullContext,
-          apiKey,
+          apiKey: requestKey,
           selectedProvider
         }),
       });

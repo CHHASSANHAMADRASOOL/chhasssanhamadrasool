@@ -1,11 +1,10 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Send } from "lucide-react";
-import { ContextDialog } from "./context-dialog";
-import { SettingsDialog } from "./settings-dialog";
+import Image from "next/image";
 
 interface ChatInputProps {
   onSendMessage: (message: string) => void;
@@ -14,28 +13,6 @@ interface ChatInputProps {
 
 export function ChatInput({ onSendMessage, isLoading = false }: ChatInputProps) {
   const [message, setMessage] = useState("");
-  const [context, setContext] = useState("");
-  const [selectedProvider, setSelectedProvider] = useState<'gemini' | 'openai'>('gemini');
-
-  // Load context and provider from localStorage on component mount
-  useEffect(() => {
-    const savedProvider = localStorage.getItem('selected_provider') as 'gemini' | 'openai' || 'gemini';
-    const savedContext = localStorage.getItem('chat_context') || '';
-    
-    setSelectedProvider(savedProvider);
-    setContext(savedContext);
-  }, []);
-
-  // Handle provider change from settings dialog
-  const handleProviderChange = (provider: 'gemini' | 'openai') => {
-    setSelectedProvider(provider);
-  };
-
-  // Handle context change
-  const handleContextChange = (newContext: string) => {
-    setContext(newContext);
-    localStorage.setItem('chat_context', newContext);
-  };
 
   const handleSendMessage = () => {
     if (message.trim()) {
@@ -66,29 +43,23 @@ export function ChatInput({ onSendMessage, isLoading = false }: ChatInputProps) 
               className="w-full border-0 focus-visible:ring-0 text-base placeholder:text-muted-foreground"
             />
           </div>
-          
-          {/* Control Buttons Area */}
-          <div className="border-t border-border p-3 flex items-center justify-between">
-            {/* Left Side - Control Buttons */}
-            <div className="flex items-center gap-2">
-              {/* Settings Button */}
-              <SettingsDialog 
-                selectedProvider={selectedProvider}
-                onProviderChange={handleProviderChange}
-              />
 
-              {/* Add Context Button */}
-              <ContextDialog 
-                context={context}
-                onContextChange={handleContextChange}
+          {/* Control Bar — image on the left, send on the right, no other options */}
+          <div className="border-t border-border p-3 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Image
+                src="/asif.jpg"
+                alt="Hassan"
+                width={32}
+                height={32}
+                className="h-8 w-8 rounded-full object-cover ring-2 ring-primary/40"
               />
             </div>
 
-            {/* Right Side - Send Button */}
-            <Button 
+            <Button
               onClick={handleSendMessage}
               disabled={isLoading || !message.trim()}
-              size="icon" 
+              size="icon"
               className="h-8 w-8 rounded-full"
             >
               {isLoading ? (
